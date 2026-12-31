@@ -35,6 +35,44 @@ def embedding(text: str) -> list[float]:
     norm = math.sqrt(sum(x*x for x in vector))
     return [x / norm for x in vector] if norm else vector
 
+import subprocess
+import threading
+from PIL import Image
+from langdetect import detect_langs, DetectorFactory
+DetectorFactory.seed = 0
+_ocr_lock = threading.Lock()
+
+def language(chunks):
+    text = " ".join(c["text"] for c in chunks[:5])[:3000]
+    if len(text.strip()) < 45:
+        return None
+    try:
+        result = detect_langs(text)[0]
+        return result.lang if result.prob >= .7 else None
+    except Exception:
+        return None
+
+def ocr(raw: bytes, page=None):
+    if not _ocr_lock.acquire(blocking=False):
+        raise ValueError("OCR is busy. Try again shortly.")
+    try:
+        env = {"PATH":os.environ["PATH"], "OMP_THREAD_LIMIT":"1"}
+        if page is not None:
+            raw = subprocess.run(["pdftoppm","-f",str(page),"-l",str(page),"-scale-to","1600","-singlefile","-gray","-"],
+                input=raw,capture_output=True,check=True,timeout=10,env=env).stdout
+        with Image.open(io.BytesIO(raw),formats=["PNG","JPEG","PPM"]) as img:
+            if img.width*img.height > 12000000:
+                raise ValueError("OCR images must be at most 12 megapixels.")
+            img.thumbnail((2000,2000))
+            buf=io.BytesIO()
+            img.convert("L").save(buf,format="PPM")
+        return subprocess.run(["tesseract","stdin","stdout","-l",os.getenv("OCR_LANGS","eng")],
+            input=buf.getvalue(),capture_output=True,check=True,timeout=15,env=env).stdout.decode("utf-8").strip()
+    except (OSError,subprocess.SubprocessError,Image.DecompressionBombError) as exc:
+        raise ValueError("OCR failed. Try a clearer, smaller scan.") from exc
+    finally:
+        _ocr_lock.release()
+
 def extract(filename: str, raw: bytes) -> list[tuple[int | None, str]]:
     suffix = Path(filename).suffix.lower()
     if suffix == ".pdf":
@@ -44,6 +82,12 @@ def extract(filename: str, raw: bytes) -> list[tuple[int | None, str]]:
         if len(reader.pages) > MAX_PAGES:
             raise ValueError(f"PDFs must have at most {MAX_PAGES} pages")
         pages = [(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
+        missing = [i for i, text in pages if not text.strip()]
+        if len(missing)>5:
+            raise ValueError("Split scanned PDFs into batches of up to 5 scanned pages.")
+        pages=[(i, text if text.strip() else ocr(raw,i)) for i,text in pages]
+    elif suffix in {".png",".jpg",".jpeg"}:
+        pages=[(1,ocr(raw))]
     elif suffix == ".docx":
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             if sum(x.file_size for x in archive.infolist()) > 40_000_000 or len(archive.infolist()) > 1000:
@@ -55,10 +99,10 @@ def extract(filename: str, raw: bytes) -> list[tuple[int | None, str]]:
     elif suffix in {".txt", ".md"}:
         pages = [(None, raw.decode("utf-8-sig"))]
     else:
-        raise ValueError("Supported files: PDF, DOCX, TXT and MD")
+        raise ValueError("Supported files: PDF, DOCX, TXT, MD, PNG and JPEG")
     pages = [(i, re.sub(r"\x00", "", p).strip()) for i, p in pages]
     if not any(p for _, p in pages):
-        raise ValueError("No text found. Scanned PDFs require OCR before upload.")
+        raise ValueError("No text found. Try a clearer scan.")
     if sum(len(p) for _, p in pages) > MAX_TEXT:
         raise ValueError("Document exceeds the extracted-text limit")
     return pages
@@ -110,9 +154,12 @@ def excerpt_answer(question: str, sources: list[dict]) -> str:
         if match < minimum:
             break
         if sentence and sentence not in seen:
-            result.append(f"{sentence[:600]} [{i}]")
+            position = min((sentence.casefold().find(w) for w in q if w in sentence.casefold()), default=0)
+            start=max(0,position-75)
+            snippet=("…" if start else "")+sentence[start:start+190]+("…" if len(sentence)>start+190 else "")
+            result.append(f"{snippet} [{i}]")
             seen.add(sentence)
-        if len(result) == 3:
+        if len(result) == 1:
             break
     if not result:
         return "I couldn't find supporting evidence for that question in the selected documents."

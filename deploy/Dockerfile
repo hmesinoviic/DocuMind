@@ -7,7 +7,7 @@ RUN sed -i -e '/^app.UseSwaggerUI();/d' -e 's|^app.UseSwagger();|app.MapGet("/li
 RUN dotnet publish DocuMind.Api.csproj -c Release -o /out
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
-RUN apt-get update && apt-get install -y --no-install-recommends python3-venv ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv ca-certificates poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-hrv tesseract-ocr-deu && rm -rf /var/lib/apt/lists/*
 COPY ai/requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
 WORKDIR /app
@@ -18,7 +18,7 @@ RUN grep -q 'if not sources or not key:' ai/main.py && sed -i '/^    if not sour
     sed -i 's/if not sources or not key:/if not sources or not key or not reserve():/' ai/main.py && \
     /venv/bin/python -m py_compile ai/main.py
 COPY deploy/start.py ./
-ENV DOTNET_gcServer=0 PYTHONDONTWRITEBYTECODE=1
+ENV OCR_LANGS=eng+hrv+deu DOTNET_gcServer=0 PYTHONDONTWRITEBYTECODE=1
 USER app
 EXPOSE 10000
 ENTRYPOINT ["/venv/bin/python","/app/start.py"]

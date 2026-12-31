@@ -7,6 +7,8 @@ public sealed class User
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Email { get; set; } = "";
     public string Name { get; set; } = "";
+    public bool EmailConfirmed { get; set; }
+    public string? GoogleSubject { get; set; }
     public string PasswordHash { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string Role { get; set; } = "Member";
@@ -20,6 +22,7 @@ public sealed class Document
     public string ContentType { get; set; } = "";
     public long Size { get; set; }
     public int? PageCount { get; set; }
+    public string? Language { get; set; }
     public int ChunkCount { get; set; }
     public string EmbeddingVersion { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -82,6 +85,10 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         await Database.EnsureCreatedAsync();
         await Database.ExecuteSqlRawAsync("CREATE EXTENSION IF NOT EXISTS vector");
         await Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "EmailConfirmed" boolean NOT NULL DEFAULT false;
+            ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "GoogleSubject" text;
+            CREATE UNIQUE INDEX IF NOT EXISTS "UX_Users_GoogleSubject" ON "Users" ("GoogleSubject");
+            ALTER TABLE "Documents" ADD COLUMN IF NOT EXISTS "Language" text;
             ALTER TABLE "Chunks" ADD COLUMN IF NOT EXISTS "Vector" vector(384)
             GENERATED ALWAYS AS ("Embedding"::vector(384)) STORED
             """);

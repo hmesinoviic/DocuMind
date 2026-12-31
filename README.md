@@ -14,6 +14,10 @@ Upload a document, ask a question and check the passages behind the answer. Docu
 
 **[Quick start](#quick-start) · [Architecture](#architecture) · [AI options](#ai-modes-and-privacy) · [Testing](#development-and-testing)**
 
+## Version 2
+
+[Setup and deployment](docs/V2.md) · Google sign-in, email codes, streaming answers, optional automatic summaries, document comparison, quizzes, OCR, language estimates, light/dark mode, print-to-PDF and admin metrics.
+
 ## Preview
 
 ![DocuMind dashboard with a sample indexed document](docs/screenshots/dashboard.png)
@@ -116,7 +120,7 @@ Then run `docker compose up -d --force-recreate ai`. Existing documents indexed 
 
 With a generative provider, the question and retrieved excerpts are sent to the configured external API. With external embeddings enabled, document chunks and queries are also sent to the provider. Costs and availability depend on the provider. Only use documents you are permitted to process. Local mode does not call the provider when no key is set. If generative answering fails, the app falls back to excerpts and labels the result accordingly.
 
-Scanned image-only PDFs are rejected rather than silently indexed. OCR is a future enhancement.
+OCR runs on JPEG and PNG files and up to five PDF pages without extractable text per upload. Check extracted text against the original.
 
 ## Architecture
 
@@ -180,9 +184,9 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the verified local results 
 
 ## Production readiness and roadmap
 
-This project is designed for local development and portfolio demonstrations. Before a public deployment, replace the development bootstrap with reviewed EF migrations. Use TLS and managed secrets. Implement password reset, verified email, refresh-token rotation or secure cookie sessions, tenant and global quotas, demo cleanup, stronger abuse controls and monitoring. The session token resides in browser sessionStorage and expires after eight hours. Document parsing is synchronous and CPU-bound. Production should use a background queue and sandbox untrusted uploads. Configure backups and data retention. Embeddings and generated responses can be wrong. Verify original sources. The app uses exact vector ranking. Benchmark and migrate to an appropriate pgvector index as the corpus grows. Do not expose Swagger publicly without a deliberate security policy.
+This project is designed for local development and portfolio demonstrations. Before a public deployment, replace the development bootstrap with reviewed EF migrations. Use TLS and managed secrets. Implement password reset, refresh-token rotation or secure cookie sessions, tenant and global quotas, demo cleanup, stronger abuse controls and monitoring. The session token resides in browser sessionStorage and expires after eight hours. Document parsing is synchronous and CPU-bound. Production should use a background queue and sandbox untrusted uploads. Configure backups and data retention. Embeddings and generated responses can be wrong. Verify original sources. The app uses exact vector ranking. Benchmark and migrate to an appropriate pgvector index as the corpus grows. Do not expose Swagger publicly without a deliberate security policy.
 
-Suggested next steps: OCR, team workspaces, document versioning, background ingest, streaming answers, evaluation datasets, local neural embedding models, Azure/AWS deployment.
+Suggested next steps: team workspaces, document versioning, background ingest, evaluation datasets, local neural embedding models, Azure/AWS deployment.
 
 ---
 

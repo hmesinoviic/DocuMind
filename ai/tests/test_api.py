@@ -16,6 +16,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r.status_code,200)
         self.assertIn("25 vacation days",r.json()["answer"])
         self.assertEqual(r.json()["mode"],"extractive")
+    def test_short_fallback_stream(self):
+        with patch.dict("os.environ", {"OPENAI_API_KEY":""}):
+            response=self.client.post("/stream",json={"question":"Vacation?", "sources":[{"document":"handbook.txt","text":"Vacation policy " + "text "*260}]})
+        self.assertEqual(response.status_code,200)
+        self.assertLess(len(response.json()["answer"]),220)
+        self.assertEqual(response.json()["mode"],"extractive")
+
     def test_unsupported_upload(self):
         self.assertEqual(self.client.post("/ingest",files={"file":("demo.exe",b"binary")}).status_code,422)
 

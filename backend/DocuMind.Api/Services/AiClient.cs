@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace DocuMind.Api.Services;
 public record IngestChunk(int Index, int? Page, string Text, float[] Embedding);
-public record IngestResult(List<IngestChunk> Chunks, int? PageCount, string EmbeddingVersion);
+public record IngestResult(List<IngestChunk> Chunks, int? PageCount, string EmbeddingVersion, string? Language);
 public record EmbedResult(float[] Embedding, string EmbeddingVersion);
 public record AnswerResult(string Answer, string Mode);
 public record AiSource(string Document, int? Page, string Text);
@@ -34,6 +34,18 @@ public sealed class AiClient(HttpClient client)
     {
         using var response = await client.PostAsJsonAsync("answer", new { question, sources }, ct);
         return await Read<AnswerResult>(response, ct);
+    }
+
+    public async IAsyncEnumerable<AnswerResult> StreamAsync(string question, AiSource[] sources,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        using var req=new HttpRequestMessage(HttpMethod.Post,"stream"){Content=JsonContent.Create(new {question,sources})};
+        using var res=await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
+        res.EnsureSuccessStatusCode();
+        using var reader=new StreamReader(await res.Content.ReadAsStreamAsync(ct));
+        var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        while(await reader.ReadLineAsync(ct) is string line)
+            yield return JsonSerializer.Deserialize<AnswerResult>(line,options) ?? throw new AiException("Missing AI output");
     }
 
     public async Task<HealthResult> HealthAsync(CancellationToken ct)

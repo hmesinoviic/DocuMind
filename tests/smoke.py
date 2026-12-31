@@ -60,7 +60,11 @@ def main():
     assert hits and hits[0]["documentId"] == docid
     answer = call("/chat","POST",owner,{"question":"How many vacation days?","documentId":docid})
     assert answer["sources"] and "25" in answer["answer"]
-    assert len(call("/history",token=owner)) == 1
+    assert all(not source.get("text") for source in answer["sources"])
+    history=call("/history",token=owner)
+    assert len(history)==1 and all(not s.get("text") for s in history[0]["sources"])
+    call("/chat","POST",outsider,{"question":"Summarize","documentId":docid,"tool":"summary","stream":True},expected=404)
+    call("/chat","POST",owner,{"question":"Compare","documentId":docid,"secondId":docid,"tool":"compare"},expected=400)
     assert call("/history",token=outsider) == []
     call("/admin/overview",token=owner,expected=403)
     call(f"/documents/{docid}","DELETE",owner,expected=204)

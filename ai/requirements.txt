@@ -4,3 +4,6 @@ python-multipart>=0.0.20,<1
 pypdf>=6.1,<7
 python-docx>=1.2,<2
 httpx>=0.28,<1
+
+langdetect==1.0.9
+Pillow>=12.2,<14

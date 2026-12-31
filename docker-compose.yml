@@ -34,6 +34,11 @@ services:
       ConnectionStrings__Default: Host=db;Port=5432;Database=documind;Username=documind;Password=${POSTGRES_PASSWORD}
       Jwt__Secret: ${JWT_SECRET:?Set JWT_SECRET in .env}
       Ai__BaseUrl: http://ai:8000
+      ADMIN_USER_ID: ${ADMIN_USER_ID:-}
+      VerifyEmail: ${VERIFY_EMAIL:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       Demo__Enabled: ${DEMO_ENABLED:-true}
       Admin__Email: ${ADMIN_EMAIL:-}
       Admin__Password: ${ADMIN_PASSWORD:-}
