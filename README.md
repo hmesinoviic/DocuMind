@@ -1,8 +1,14 @@
 # DocuMind AI
 
-**Document intelligence workspace** — a full-stack portfolio project that combines a C# application backend, a Python AI microservice, vector search and a Next.js interface.
+[![DocuMind CI](https://github.com/hmesinoviic/DocuMind/actions/workflows/ci.yml/badge.svg)](https://github.com/hmesinoviic/DocuMind/actions/workflows/ci.yml)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![FastAPI](https://img.shields.io/badge/Python-FastAPI-00796B)
+![Next.js](https://img.shields.io/badge/Next.js-TypeScript-111827)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-336791)
 
-Upload documents, retrieve relevant passages, ask questions with source citations, and manage a private knowledge base. Start without an API key using offline retrieval; optionally enable neural embeddings and an LLM for generative answers.
+Upload a document, ask a question and check the passages behind the answer. DocuMind runs locally with Docker Compose. You can search and read excerpts without an API key or connect a language model to generate answers with citations.
+
+**[Quick start](#quick-start) · [Architecture](#architecture) · [AI options](#ai-modes-and-privacy) · [Testing](#development-and-testing)**
 
 ## Preview
 
@@ -13,7 +19,7 @@ Upload documents, retrieve relevant passages, ask questions with source citation
 ## Capabilities
 
 - JWT authentication, registration, isolated demo accounts and Member/Admin roles.
-- Private document library: PDF, DOCX, UTF-8 TXT and Markdown, up to 10 MB per file; download and delete originals.
+- Private document library: PDF, DOCX, UTF-8 TXT and Markdown, up to 10 MB per file. Download and delete originals.
 - PDF page-aware extraction, overlapping chunks, document indexing and PostgreSQL / pgvector cosine similarity.
 - Local feature-hash vectors and extractive answers **without paid credentials**.
 - Optional provider-backed semantic embeddings and generative answers, with ranked source cards.
@@ -21,11 +27,18 @@ Upload documents, retrieve relevant passages, ask questions with source citation
 - Responsive dashboard, upload drop zone, document filtering and sample handbook.
 - Swagger API documentation, Docker Compose, automated checks and a tenant-isolation smoke test.
 
-## Get started (Windows, macOS or Linux)
+## Quick start
 
 Install **Docker Desktop** (or Docker Engine with Docker Compose). On Windows, open Docker Desktop first and ensure it is running Linux containers.
 
-Open this directory in VS Code or a terminal.
+Clone the repository and enter the project folder.
+
+```bash
+git clone https://github.com/hmesinoviic/DocuMind.git
+cd DocuMind
+```
+
+Create a local configuration file. Save your changes before starting the containers.
 
 PowerShell:
 
@@ -43,7 +56,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Set `POSTGRES_PASSWORD` to a strong password without semicolons, and `JWT_SECRET` to a unique random value of at least 32 bytes (e.g., 64 hex characters). Keep the .env file private; never push it to GitHub.
+Set `POSTGRES_PASSWORD` to a strong password without semicolons, and `JWT_SECRET` to a unique random value of at least 32 bytes (e.g., 64 hex characters). Keep the .env file private. Never push it to GitHub.
 
 | Service | Local address |
 |---|---|
@@ -56,7 +69,7 @@ The first build downloads container images and dependencies. Wait until the serv
 Open the web app, create an account or choose **Try an isolated demo**, then choose **Load sample document** on the dashboard. Ask: **How many vacation days are provided?**. The example handbook is fictional and the answer is in the document (25 days).
 
 ```bash
-docker compose down          # stop; data persists in the named volume
+docker compose down          # stop. Data persists in the named volume
 docker compose up -d        # start again
 # docker compose down -v     # destructive: deletes all documents, accounts, history
 ```
@@ -65,10 +78,26 @@ docker compose up -d        # start again
 
 By default, DocuMind uses deterministic normalized lexical feature hashing (384 dimensions) and returns evidence excerpts with citations. This is actual local vector retrieval, not an LLM or true neural semantic understanding.
 
-To enable LLM-generated answers, edit `.env`:
+### Groq with local retrieval
+
+Set the following variables in `.env`. Keep the variable names as shown. The Python service sends requests to the configured OpenAI-compatible endpoint.
+
+```dotenv
+OPENAI_API_KEY=your_groq_key_here
+OPENAI_BASE_URL=https://api.groq.com/openai/v1
+OPENAI_MODEL=openai/gpt-oss-120b
+EMBEDDING_PROVIDER=local
+```
+
+Run `docker compose up -d --force-recreate ai` and ask a new question. **AI answer** indicates a generated response. **Evidence excerpts** indicates local excerpts. The question and selected passages leave your machine when generation is enabled. Use the fictional handbook for testing.
+
+### OpenAI
+
+For OpenAI generation, use these settings instead.
 
 ```dotenv
 OPENAI_API_KEY=your_key_here
+OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_MODEL=gpt-4o-mini
 ```
 
@@ -83,20 +112,20 @@ Then run `docker compose up -d --force-recreate ai`. Existing documents indexed 
 
 With a generative provider, the question and retrieved excerpts are sent to the configured external API. With external embeddings enabled, document chunks and queries are also sent to the provider. Costs and availability depend on the provider. Only use documents you are permitted to process. Local mode does not call the provider when no key is set. If generative answering fails, the app falls back to excerpts and labels the result accordingly.
 
-Scanned image-only PDFs are rejected rather than silently indexed; OCR is a future enhancement.
+Scanned image-only PDFs are rejected rather than silently indexed. OCR is a future enhancement.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     U[Browser] --> W[Next.js UI and API proxy]
     W --> A[ASP.NET Core 10 API]
     A -->|EF Core / SQL| P[(PostgreSQL + pgvector)]
     A -->|HTTP| S[Python FastAPI]
-    S -. optional .-> L[Embedding / LLM provider]
+    S -. Optional .-> L[Embedding / LLM provider]
 ```
 
-The .NET API is the sole owner of app data, auth and authorization. Python extracts text and creates vectors; the backend ranks vectors directly in PostgreSQL with ownership and model-space filters. Only relevant chunks are passed to the answer endpoint. Raw files and chunk text are stored separately in PostgreSQL. Next.js forwards only selected headers to the configured API.
+The .NET API is the sole owner of app data, auth and authorization. Python extracts text and creates vectors. The backend ranks vectors directly in PostgreSQL with ownership and model-space filters. Only relevant chunks are passed to the answer endpoint. Raw files and chunk text are stored separately in PostgreSQL. Next.js forwards only selected headers to the configured API.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for design decisions, data model, boundaries and API routes.
 
@@ -147,22 +176,10 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the verified local results 
 
 ## Production readiness and roadmap
 
-This is an advanced **portfolio MVP**, not a hardened enterprise SaaS. Before a public deployment, replace the development bootstrap with reviewed EF migrations; use TLS and managed secrets; implement password reset, verified email, refresh-token rotation or secure cookie sessions, tenant and global quotas, demo cleanup, stronger abuse controls and monitoring. The session token resides in browser sessionStorage and expires after eight hours. Document parsing is synchronous and CPU-bound; production should use a background queue and sandbox untrusted uploads. Configure backups and data retention. Embeddings and generated responses can be wrong; verify original sources. The app uses exact vector ranking; benchmark and migrate to an appropriate pgvector index as the corpus grows. Do not expose Swagger publicly without a deliberate security policy.
+This project is designed for local development and portfolio demonstrations. Before a public deployment, replace the development bootstrap with reviewed EF migrations. Use TLS and managed secrets. Implement password reset, verified email, refresh-token rotation or secure cookie sessions, tenant and global quotas, demo cleanup, stronger abuse controls and monitoring. The session token resides in browser sessionStorage and expires after eight hours. Document parsing is synchronous and CPU-bound. Production should use a background queue and sandbox untrusted uploads. Configure backups and data retention. Embeddings and generated responses can be wrong. Verify original sources. The app uses exact vector ranking. Benchmark and migrate to an appropriate pgvector index as the corpus grows. Do not expose Swagger publicly without a deliberate security policy.
 
 Suggested next steps: OCR, team workspaces, document versioning, background ingest, streaming answers, evaluation datasets, local neural embedding models, Azure/AWS deployment.
 
-## GitHub
+---
 
-Create an empty repository named `documind-ai`, then from this folder:
-
-```bash
-git init -b main
-git add .
-git commit -m "Build DocuMind AI document intelligence platform"
-git remote add origin https://github.com/YOUR_USERNAME/documind-ai.git
-git push -u origin main
-```
-
-Never commit API keys, real documents, passwords or local database exports.
-
-**Stack:** C# · ASP.NET Core · Entity Framework Core · Python · FastAPI · PostgreSQL · pgvector · Next.js · React · TypeScript · Docker · GitHub Actions.
+Built by [Hasan Mesinovic](https://hmesinovic.dev) · [GitHub](https://github.com/hmesinoviic)
