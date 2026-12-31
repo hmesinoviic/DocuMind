@@ -1,0 +1,17 @@
+**
+!ai/
+!ai/main.py
+!ai/engine.py
+!ai/requirements.txt
+!backend/
+!backend/DocuMind.Api/
+!backend/DocuMind.Api/**/
+!backend/DocuMind.Api/**/*.cs
+!backend/DocuMind.Api/*.cs
+!backend/DocuMind.Api/*.csproj
+!backend/DocuMind.Api/appsettings.json
+**/obj/
+**/bin/
+!deploy/
+!deploy/start.py
+!deploy/limits.py
