@@ -69,8 +69,30 @@ public sealed class Workspace(AppDb db,PasswordHasher<User> hasher,Verification 
         g.MapPost("/policy",(Workspace s,Policy p)=>s.SetPolicy(p)).RequireAuthorization("Admin");
         g.MapGet("/read/{id:guid}",(Workspace s,Guid id)=>s.Read(id));
         g.MapGet("/export",(Workspace s)=>s.Export());
+        auth.MapPost("/contact", (Workspace s, ActionData a) => s.Contact(a))
+            .RequireRateLimiting("contact").WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16384));
         auth.MapPost("/shared",(Workspace s,ActionData a)=>s.Shared(a));
         auth.MapPost("/recover",(Workspace s,ActionData a,CancellationToken ct)=>s.Recover(a,ct));
+    }
+    async Task<IResult> Contact(ActionData a)
+    {
+        var address = (a.Value ?? "").Trim();
+        var message = (a.Text ?? "").Trim();
+        if (!string.IsNullOrEmpty(a.Password) || message.Length is < 10 or > 2000 ||
+            address.Length > 254 || address.Any(char.IsControl) ||
+            !MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
+            return Fail("Enter a valid address and a message of 10 to 2000 characters.");
+        Guid.TryParse(cfg["ADMIN_USER_ID"], out var owner);
+        var dest = await db.Users.AsNoTracking()
+            .Where(u => !u.Suspended && u.EmailConfirmed && (u.Id == owner || u.Role == "Admin"))
+            .OrderByDescending(u => u.Id == owner).Select(u => u.Id).FirstOrDefaultAsync();
+        if (dest == Guid.Empty) return Fail("Contact is not configured.", 503);
+        var cutoff = DateTime.UtcNow.AddMinutes(-2);
+        if (await db.Records.AnyAsync(r => r.Kind == "contact" && r.Name == address && r.Created > cutoff))
+            return Fail("Please wait two minutes before sending another message.", 429);
+        Record("contact", address, message, owner: dest).Expires = DateTime.UtcNow.AddDays(30);
+        await db.SaveChangesAsync();
+        return Results.Ok(new { received = true });
     }
     async Task<IResult> Recover(ActionData a,CancellationToken ct){
         if(a.Action=="request"){
@@ -92,7 +114,7 @@ public sealed class Workspace(AppDb db,PasswordHasher<User> hasher,Verification 
     async Task<IResult> State(){
         var now=DateTime.UtcNow;
         var items=await db.Records.AsNoTracking().Where(x=>(x.OwnerId==U || (x.Kind=="invite"&&x.Target==U))&&
-            x.Kind!="policy"&&x.Kind!="usage"&&x.Kind!="audit"&&x.Kind!="billing"&&(x.Expires==null||x.Expires>now))
+            x.Kind!="contact"&&x.Kind!="policy"&&x.Kind!="usage"&&x.Kind!="audit"&&x.Kind!="billing"&&(x.Expires==null||x.Expires>now))
             .OrderByDescending(x=>x.Created).Take(600).ToListAsync();
         var ids=items.Where(x=>Settings.Sharing && x.Kind=="invite" && x.Target==U).Select(x=>Guid.TryParse(x.Body,out var doc)?doc:Guid.Empty).ToArray();
         var shared=Settings.Sharing?await db.Documents.Where(x=>ids.Contains(x.Id)&&!x.Trashed).Select(x=>new{x.Id,x.Name,x.OwnerId}).ToListAsync():[];
@@ -227,7 +249,9 @@ public sealed class Workspace(AppDb db,PasswordHasher<User> hasher,Verification 
         var usage=await db.Conversations.Where(c=>c.CreatedAt>=since).Select(c=>new{c.OwnerId,c.Duration,c.CreatedAt,c.Mode,c.Tool,c.Tokens,c.Rating}).ToListAsync();
         var events=await db.Records.Where(x=>new[]{"ticket","reply","audit","billing","error"}.Contains(x.Kind)).OrderByDescending(x=>x.Created).Take(250).ToListAsync();
         var storage=await db.Documents.GroupBy(x=>x.ContentType).Select(g=>new{type=g.Key,bytes=g.Sum(d=>d.Size),files=g.Count()}).ToListAsync();
-        return Results.Ok(new{users,usage,events,storage,settings=Settings,root=Root});
+        var contacts = await db.Records.AsNoTracking().Where(x => x.Kind == "contact" && x.Expires > DateTime.UtcNow)
+            .OrderByDescending(x => x.Created).Take(100).ToListAsync();
+        return Results.Ok(new{users,usage,events,contacts,storage,settings=Settings,root=Root});
     }
     async Task<IResult> SetPolicy(Policy p){
         if(!Admin)return Results.Forbid();
@@ -243,7 +267,11 @@ public sealed class Workspace(AppDb db,PasswordHasher<User> hasher,Verification 
     async Task<IResult> Manage(ActionData a){
         if(!Admin)return Results.Forbid();
         var val=Short(a.Value,3000);
-        if(a.Action=="reply"||a.Action=="close"){
+        if(a.Action=="resolveContact"){
+            var contact = await db.Records.SingleOrDefaultAsync(x => x.Id == a.Id && x.Kind == "contact");
+            if (contact == null) return Results.NotFound();
+            db.Records.Remove(contact);
+        }else if(a.Action=="reply"||a.Action=="close"){
             var ticket=await db.Records.FirstOrDefaultAsync(x=>x.Kind=="ticket"&&x.Id==a.Id);
             if(ticket==null)return Results.NotFound();
             if(a.Action=="close")ticket.Name="Closed";

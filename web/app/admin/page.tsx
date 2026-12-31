@@ -1,2 +1,8 @@
-export { default } from "../page";
-export const metadata = { robots: { index: false, follow: false } };
+import Client from "../client";
+export const metadata = {
+  robots: { index: false, follow: false },
+  alternates: { canonical: null },
+};
+export default function Page() {
+  return <Client entry="admin" />;
+}

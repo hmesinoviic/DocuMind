@@ -44,6 +44,7 @@ def main():
         except (AssertionError, OSError, ValueError): time.sleep(3)
     else: raise RuntimeError("Timed out waiting for service")
     call("/documents", expected=401)
+    call("/auth/contact","POST",data={"value":"invalid","text":"too short"},expected=400)
     owner, outsider = register(), register()
     content = "Annual vacation allowance is 25 paid vacation days. Expense claims have a 30-day deadline."
     doc = upload(owner,content)

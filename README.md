@@ -2,7 +2,7 @@
 
 [![Try DocuMind AI](https://img.shields.io/badge/Try_DocuMind_AI-Live_demo-6149e6?style=for-the-badge)](https://documind.hmesinovic.dev/)
 
-Choose **Try an isolated demo**, load the sample handbook and ask how many vacation days employees receive. The first request may take a minute while the API starts.
+Choose **Try the demo**, load the sample handbook and ask how many vacation days employees receive. The first request may take a minute while the API starts.
 
 [![DocuMind CI](https://github.com/hmesinoviic/DocuMind/actions/workflows/ci.yml/badge.svg)](https://github.com/hmesinoviic/DocuMind/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
@@ -13,6 +13,14 @@ Choose **Try an isolated demo**, load the sample handbook and ask how many vacat
 Upload a document, ask a question and check the passages behind the answer. DocuMind runs locally with Docker Compose. You can search and read excerpts without an API key or connect a language model to generate answers with citations.
 
 **[Quick start](#quick-start) · [Architecture](#architecture) · [AI options](#ai-modes-and-privacy) · [Testing](#development-and-testing)**
+
+## Version 4.1
+
+[Pricing](https://documind.hmesinovic.dev/pricing) · [FAQ](https://documind.hmesinovic.dev/faq) · [Contact](https://documind.hmesinovic.dev/contact)
+
+The public homepage has an interactive citation example. The demo uses a separate, temporary workspace. Sign in at /login or create an account at /register. For the release checklist, see [V4.1](docs/V41.md).
+
+![DocuMind homepage with a sample alpine field guide](docs/screenshots/launch41.png)
 
 ## Version 4.0
 

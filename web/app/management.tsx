@@ -6,6 +6,8 @@ export function Admin({ token }: { token: string }) {
     [q, search] = useState(""),
     [message, info] = useState(""),
     [config, edit] = useState<Data>({});
+  const [span, period] = useState(14);
+  const [metric, selectMetric] = useState("Questions");
   async function refresh() {
     try {
       const r = await api("manage", token);
@@ -39,6 +41,28 @@ export function Admin({ token }: { token: string }) {
     { length: 14 },
     (_, i) => users.filter((x) => days(x.createdAt) === 13 - i).length,
   );
+  const daily = Array.from({ length: span }, (_, i) => {
+    const time = new Date(now);
+    time.setDate(time.getDate() - span + 1 + i);
+    const key = time.toDateString();
+    const items = usage.filter(
+      (x) => new Date(x.createdAt).toDateString() === key,
+    );
+    const value =
+      metric === "Questions"
+        ? items.length
+        : metric === "Tokens"
+          ? items.reduce((sum, u) => sum + u.tokens, 0)
+          : new Set(items.map((x) => x.ownerId)).size;
+    return {
+      date: time.toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      }),
+      value,
+    };
+  });
+  const peak = Math.max(1, ...daily.map((x) => x.value));
   const account = (id: string) =>
     users.find((u) => u.id === id)?.email || "Removed";
   const email = (x: Data) => account(x.ownerId);
@@ -94,6 +118,73 @@ export function Admin({ token }: { token: string }) {
               </div>
             ))}
           </div>
+          <section className="box">
+            <div className="row apart">
+              <h2>Workspace activity</h2>
+              <div className="row">
+                <select
+                  aria-label="Metric"
+                  value={metric}
+                  onChange={(e) => selectMetric(e.target.value)}
+                >
+                  {["Questions", "Tokens", "Active users"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Range"
+                  value={span}
+                  onChange={(e) => period(+e.target.value)}
+                >
+                  {[7, 14, 30].map((n) => (
+                    <option key={n} value={n}>
+                      {n} days
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div
+              className="bars41"
+              role="img"
+              aria-label={
+                metric +
+                " per day. " +
+                daily.map((x) => x.date + " " + x.value).join(", ")
+              }
+            >
+              {daily.map((x) => (
+                <div
+                  key={x.date}
+                  title={x.date + " · " + x.value}
+                  style={{
+                    height: Math.max(2, (100 * x.value) / peak) + "%",
+                    opacity: x.value ? 1 : 0.15,
+                  }}
+                />
+              ))}
+            </div>
+            <div className="row apart">
+              <small>{daily[0].date}</small>
+              <small>
+                Peak · {Math.max(...daily.map((x) => x.value)).toLocaleString()}
+              </small>
+              <small>{daily[span - 1].date}</small>
+            </div>
+            <details>
+              <summary>View daily values</summary>
+              {daily.map((x) => (
+                <div className="row apart" key={x.date}>
+                  <span>{x.date}</span>
+                  <b>{x.value.toLocaleString()}</b>
+                </div>
+              ))}
+            </details>
+            <small>
+              Based on saved conversations. Active users asked at least one
+              question that day.
+            </small>
+          </section>
           <section className="box">
             <h2>Registrations · last 14 days</h2>
             <div className="chart4">
@@ -235,7 +326,33 @@ export function Admin({ token }: { token: string }) {
       )}
       {tab === "Support" && (
         <>
-          <h2>Requests</h2>
+          <h2>Website inbox · {d.contacts?.length || 0}</h2>
+          <small>
+            Addresses are unverified. Reply opens your mail app. Closing deletes
+            the message.
+          </small>
+          {d.contacts?.map((c: Data) => (
+            <article key={c.id} className="box">
+              <strong>{c.name}</strong>
+              <small>{date(c.created)}</small>
+              <p style={{ whiteSpace: "pre-wrap" }}>{c.body}</p>
+              <div className="row apart">
+                <a
+                  href={
+                    "mailto:" +
+                    encodeURIComponent(c.name).replace("%40", "@") +
+                    "?subject=DocuMind%20support"
+                  }
+                >
+                  Reply by email ↗
+                </a>
+                <button onClick={() => command("resolveContact", c.id)}>
+                  Close and delete
+                </button>
+              </div>
+            </article>
+          ))}
+          <h2>Account requests</h2>
           {events
             .filter((x) => x.kind === "ticket")
             .map((t) => (
