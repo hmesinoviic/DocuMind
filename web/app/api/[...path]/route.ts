@@ -10,11 +10,11 @@ async function proxy(request: NextRequest, {params}: Context) {
   const target = new URL("/api/" + path.map(encodeURIComponent).join("/"), process.env.API_URL || "http://127.0.0.1:8080");
   target.search = request.nextUrl.search;
   const headers = new Headers();
-  for (const name of ["authorization","content-type","accept"]) {
+  for (const name of ["authorization","content-type","accept","paddle-signature","user-agent"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name,value);
   }
-  const limit = 11 * 1024 * 1024;
+  const limit = 51 * 1024 * 1024;
   if (Number(request.headers.get("content-length")) > limit) return Response.json({error:"Request too large."},{status:413});
   let body: ArrayBuffer | undefined;
   if (!["GET","HEAD"].includes(request.method) && request.body) {

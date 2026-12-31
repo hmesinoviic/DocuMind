@@ -19,7 +19,7 @@ public sealed class DocumentSearch(AppDb db, AiClient ai)
           SELECT c."DocumentId", d."Name" AS "Document", c."Page", c."Index" AS "ChunkIndex",
                  c."Text", 1 - (c."Vector" <=> CAST({vector} AS vector)) AS "Score"
           FROM "Chunks" c JOIN "Documents" d ON d."Id" = c."DocumentId"
-          WHERE d."OwnerId" = {owner} AND d."EmbeddingVersion" = {query.EmbeddingVersion}
+          WHERE NOT d."Trashed" AND d."OwnerId" = {owner} AND d."EmbeddingVersion" = {query.EmbeddingVersion}
             AND ({documentId ?? Guid.Empty} = CAST('00000000-0000-0000-0000-000000000000' AS uuid) OR d."Id" = {documentId ?? Guid.Empty})
           ORDER BY c."Vector" <=> CAST({vector} AS vector)
           LIMIT {take}

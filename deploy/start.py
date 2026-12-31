@@ -23,10 +23,10 @@ def main():
     except (ValueError, KeyError):
         sys.exit("Check DATABASE_URL. Paste the Neon URI only, without psql or quotes.")
     common = {k: os.environ[k] for k in ('PATH','HOME','LANG','PYTHONDONTWRITEBYTECODE','DOTNET_gcServer','OCR_LANGS') if k in os.environ}
-    ai = {**common, **{k:v for k,v in os.environ.items() if k.startswith('OPENAI_')}, 'EMBEDDING_PROVIDER':'local'}
+    ai = {**common, **{k:v for k,v in os.environ.items() if k.startswith(("OPENAI_","SECONDARY_"))}, 'EMBEDDING_PROVIDER':'local'}
     api = {**common, **{k:os.environ[k] for k in ('Jwt__Secret',)},
-           **{k:os.environ[k] for k in ('GOOGLE_CLIENT_ID','RESEND_API_KEY','EMAIL_FROM','ADMIN_USER_ID') if k in os.environ},
-           'VerifyEmail':'true','ConnectionStrings__Default':db, 'Demo__Enabled':os.getenv('Demo__Enabled','true'),
+           **{k:os.environ[k] for k in ('GOOGLE_CLIENT_ID','RESEND_API_KEY','EMAIL_FROM','ADMIN_USER_ID','PADDLE_KEY','PADDLE_TOKEN','PADDLE_PRO','PADDLE_PREMIUM','PADDLE_SECRET') if k in os.environ},
+           'SECONDARY_ENABLED':'true' if os.getenv('SECONDARY_BASE_URL') and os.getenv('SECONDARY_API_KEY') else 'false','VerifyEmail':'true','ConnectionStrings__Default':db, 'Demo__Enabled':os.getenv('Demo__Enabled','true'),
            'Ai__BaseUrl':'http://127.0.0.1:8000',
            'ASPNETCORE_URLS':'http://0.0.0.0:'+os.getenv('PORT','10000')}
     children = []

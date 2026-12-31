@@ -14,6 +14,12 @@ Upload a document, ask a question and check the passages behind the answer. Docu
 
 **[Quick start](#quick-start) · [Architecture](#architecture) · [AI options](#ai-modes-and-privacy) · [Testing](#development-and-testing)**
 
+## Version 4.0
+
+[Features, rollout and limitations](docs/V4.md) · [Administration](/docs/V4.md#administration)
+
+![Workspace](docs/screenshots/v4.png)
+
 ## Version 2
 
 [Setup and deployment](docs/V2.md) · Google sign-in, email codes, streaming answers, optional automatic summaries, document comparison, quizzes, OCR, language estimates, light/dark mode, print-to-PDF and admin metrics.
@@ -27,7 +33,7 @@ Upload a document, ask a question and check the passages behind the answer. Docu
 ## Capabilities
 
 - JWT authentication, registration, isolated demo accounts and Member/Admin roles.
-- Private document library: PDF, DOCX, UTF-8 TXT and Markdown, up to 10 MB per file. Download and delete originals.
+- Private document library: PDF, DOCX, XLSX, PPTX, JPG, PNG, UTF-8 TXT and Markdown, up to 4, 25 or 50 MB by plan. Download and delete originals.
 - PDF page-aware extraction, overlapping chunks, document indexing and PostgreSQL / pgvector cosine similarity.
 - Local feature-hash vectors and extractive answers **without paid credentials**.
 - Optional provider-backed semantic embeddings and generative answers, with ranked source cards.

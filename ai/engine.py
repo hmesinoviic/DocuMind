@@ -88,6 +88,32 @@ def extract(filename: str, raw: bytes) -> list[tuple[int | None, str]]:
         pages=[(i, text if text.strip() else ocr(raw,i)) for i,text in pages]
     elif suffix in {".png",".jpg",".jpeg"}:
         pages=[(1,ocr(raw))]
+    elif suffix in {".xlsx",".pptx"}:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            if sum(x.file_size for x in z.infolist())>32_000_000 or len(z.infolist())>1800:
+                raise ValueError("Office file too large")
+            from defusedxml.ElementTree import fromstring
+            def texts(el): return "".join(t.text or "" for t in el.findall(".//{*}t"))
+            def parts(pattern):
+                return sorted([n for n in z.namelist() if re.fullmatch(pattern,n)],key=lambda n:int(re.search(r"\d+",n).group()))
+            if suffix==".pptx":
+                pages=[(i,"\n".join(texts(p) for p in fromstring(z.read(n)).findall(".//{*}p"))) for i,n in enumerate(parts(r"ppt/slides/slide\d+\.xml"),1)]
+            else:
+                shared=[texts(s) for s in fromstring(z.read("xl/sharedStrings.xml"))] if "xl/sharedStrings.xml" in z.namelist() else []
+                pages=[]
+                total=0
+                for i,n in enumerate(parts(r"xl/worksheets/sheet\d+\.xml"),1):
+                    rows=[]
+                    for row in fromstring(z.read(n)).findall(".//{*}row"):
+                        values=[]
+                        for c in row.findall("{*}c"):
+                            v=c.findtext("{*}v") or texts(c)
+                            value=shared[int(v)] if c.get("t")=="s" and v else v
+                            total+=len(value)+1
+                            if total>MAX_TEXT: raise ValueError("Workbook too large")
+                            values.append(value)
+                        rows.append(" | ".join(values))
+                    pages.append((i,"\n".join(rows)))
     elif suffix == ".docx":
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             if sum(x.file_size for x in archive.infolist()) > 40_000_000 or len(archive.infolist()) > 1000:

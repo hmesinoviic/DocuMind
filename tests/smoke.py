@@ -67,6 +67,20 @@ def main():
     call("/chat","POST",owner,{"question":"Compare","documentId":docid,"secondId":docid,"tool":"compare"},expected=400)
     assert call("/history",token=outsider) == []
     call("/admin/overview",token=owner,expected=403)
+    call("/manage",token=owner,expected=403)
+    assert call("/workspace",token=owner)["used"]==1
+    call("/action","POST",outsider,{"action":"favorite","id":docid},expected=404)
+    def action(name, **fields):
+        return call("/action","POST",owner,{"action":name,"id":docid,**fields})
+    action("favorite")
+    action("move",value="University/Lectures")
+    assert call("/documents",token=owner)[0]["favorite"]
+    action("trash")
+    assert not call("/search?"+q,token=owner)
+    action("restore")
+    assert call("/search?"+q,token=owner)
+    action("pin",value=answer["thread"],text="true")
+    assert call("/history",token=owner)[0]["pinned"]
     call(f"/documents/{docid}","DELETE",owner,expected=204)
     assert call("/documents",token=owner) == []
     assert call("/history",token=owner) == []

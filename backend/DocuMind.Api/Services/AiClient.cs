@@ -36,16 +36,16 @@ public sealed class AiClient(HttpClient client)
         return await Read<AnswerResult>(response, ct);
     }
 
-    public async IAsyncEnumerable<AnswerResult> StreamAsync(string question, AiSource[] sources,
+    public async IAsyncEnumerable<AnswerResult> StreamAsync(string question, AiSource[] sources,object options,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
-        using var req=new HttpRequestMessage(HttpMethod.Post,"stream"){Content=JsonContent.Create(new {question,sources})};
+        using var req=new HttpRequestMessage(HttpMethod.Post,"stream"){Content=JsonContent.Create(new {question,sources,options})};
         using var res=await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
         res.EnsureSuccessStatusCode();
         using var reader=new StreamReader(await res.Content.ReadAsStreamAsync(ct));
-        var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var serializer=new JsonSerializerOptions(JsonSerializerDefaults.Web);
         while(await reader.ReadLineAsync(ct) is string line)
-            yield return JsonSerializer.Deserialize<AnswerResult>(line,options) ?? throw new AiException("Missing AI output");
+            yield return JsonSerializer.Deserialize<AnswerResult>(line,serializer) ?? throw new AiException("Missing AI output");
     }
 
     public async Task<HealthResult> HealthAsync(CancellationToken ct)
