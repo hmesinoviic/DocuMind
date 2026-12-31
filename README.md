@@ -1,5 +1,9 @@
 # DocuMind AI
 
+[![Try DocuMind AI](https://img.shields.io/badge/Try_DocuMind_AI-Live_demo-6149e6?style=for-the-badge)](https://documind.hmesinovic.dev/)
+
+Choose **Try an isolated demo**, load the sample handbook and ask how many vacation days employees receive. The first request may take a minute while the API starts.
+
 [![DocuMind CI](https://github.com/hmesinoviic/DocuMind/actions/workflows/ci.yml/badge.svg)](https://github.com/hmesinoviic/DocuMind/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![FastAPI](https://img.shields.io/badge/Python-FastAPI-00796B)
